@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Dodo Drop</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+  <style>
+    @font-face {
+      font-family: 'TRIAL Rooftop';
+      src: url('Rooftop-Regular.woff2') format('woff2'),
+           url('Rooftop-Regular.woff') format('woff');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'TRIAL Rooftop';
+      src: url('Rooftop-Medium.woff2') format('woff2'),
+           url('Rooftop-Medium.woff') format('woff');
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'TRIAL Rooftop';
+      src: url('Rooftop-Bold.woff2') format('woff2'),
+           url('Rooftop-Bold.woff') format('woff');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --Background-Main-Primary: #FFFFFF;
+      --Text-Main-Primary: #171717;
+      --Text-Main-Secondary: rgba(23, 23, 23, 0.50);
+      --Surface-Main-Dodo: #FF6400;
+      --Button-Normal-Secondary: #F1F3F6;
+      --Static-White-LightKey100: #FFFFFF;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #18181B;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #phone-container {
+      width: 390px;
+      height: 809px;
+      background: #FAF8F5;
+      border-radius: 60px;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
+      position: relative;
+    }
+
+    #gameCanvas {
+      position: absolute;
+      inset: 0;
+      width: 390px;
+      height: 809px;
+      display: block;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    /* Панель управления вверху слева: крестик + кнопка мьюта */
+    .top-controls {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 15;
+    }
+
+    .icon-circle-btn {
+      width: 36px;
+      height: 36px;
+      min-width: 36px;
+      min-height: 36px;
+      border-radius: 32px;
+      border: none;
+      background: rgba(241, 243, 246, 0.82);
+      color: #171717;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      padding: 0;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .icon-circle-btn:active {
+      transform: scale(0.94);
+      background: rgba(226, 230, 236, 0.95);
+    }
+
+    .icon-circle-btn.muted {
+      background: rgba(23, 23, 23, 0.12);
+      color: #FF6400;
+    }
+
+    .hint {
+      position: absolute;
+      bottom: 22px;
+      left: 16px;
+      right: 16px;
+      text-align: center;
+      font-size: 14px;
+      line-height: 18px;
+      color: rgba(23, 23, 23, 0.50);
+      font-weight: 400;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.25s ease;
+    }
+
+    /* Затемнение под шторкой */
+    #start-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 10, 19, 0.45);
+      z-index: 20;
+      opacity: 1;
+      transition: opacity 0.3s ease;
+    }
+    #start-backdrop.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Стартовая шторка 390x809 */
+    #start-sheet-wrapper {
+      width: 390px;
+      height: 809px;
+      position: absolute;
+      left: 0;
+      top: 0;
+      border-radius: 97px;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      display: inline-flex;
+      z-index: 30;
+      transform: translateY(0);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #start-sheet-wrapper.hidden {
+      transform: translateY(105%);
+      pointer-events: none;
+    }
+
+    .sheet-inner {
+      flex: 1 1 0;
+      align-self: stretch;
+      background: #050A13;
+      border-radius: 60px;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: center;
+      display: inline-flex;
+      overflow: hidden;
+    }
+
+    .sheet-media-area {
+      align-self: stretch;
+      flex: 1 1 0;
+      position: relative;
+      background: #050A13;
+      overflow: hidden;
+      border-top-left-radius: 29px;
+      border-top-right-radius: 29px;
+    }
+
+    .sheet-media-area video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .sheet-card {
+      align-self: stretch;
+      padding-bottom: 20px;
+      background: var(--Background-Main-Primary, white);
+      border-top-left-radius: 27px;
+      border-top-right-radius: 27px;
+      border-bottom-right-radius: 60px;
+      border-bottom-left-radius: 60px;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: flex-start;
+      gap: 12px;
+      display: flex;
+    }
+
+    .sheet-text-block {
+      align-self: stretch;
+      padding-top: 42px;
+      background: white;
+      border-radius: 27px;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: flex-start;
+      gap: 8px;
+      display: flex;
+    }
+
+    .sheet-text-inner {
+      width: 390px;
+      padding-left: 12px;
+      padding-right: 12px;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 8px;
+      display: flex;
+    }
+
+    .sheet-title {
+      flex: 1 1 0;
+      color: var(--Text-Main-Primary, #171717);
+      font-size: 24px;
+      font-family: 'TRIAL Rooftop', sans-serif;
+      font-weight: 700;
+      line-height: 28px;
+      word-wrap: break-word;
+      margin: 0;
+    }
+
+    .sheet-desc {
+      flex: 1 1 0;
+      font-size: 16px;
+      font-family: 'SF Pro', sans-serif;
+      font-weight: 400;
+      line-height: 20px;
+      word-wrap: break-word;
+      color: var(--Text-Main-Secondary, rgba(23, 23, 23, 0.50));
+      margin: 0;
+    }
+
+    .sheet-buttons {
+      align-self: stretch;
+      padding-top: 12px;
+      padding-left: 12px;
+      padding-right: 12px;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      display: flex;
+    }
+
+    .action-btn-primary {
+      align-self: stretch;
+      min-width: 60px;
+      min-height: 52px;
+      padding-left: 20px;
+      padding-right: 20px;
+      padding-top: 8px;
+      padding-bottom: 8px;
+      background: var(--Surface-Main-Dodo, #FF6400);
+      border: none;
+      border-radius: 32px;
+      justify-content: center;
+      align-items: center;
+      display: inline-flex;
+      cursor: pointer;
+      color: var(--Static-White-LightKey100, white);
+      font-size: 16px;
+      font-family: 'TRIAL Rooftop', sans-serif;
+      font-weight: 500;
+      line-height: 20px;
+    }
+
+    .action-btn-secondary {
+      align-self: stretch;
+      min-width: 60px;
+      min-height: 52px;
+      padding-left: 20px;
+      padding-right: 20px;
+      padding-top: 8px;
+      padding-bottom: 8px;
+      background: var(--Button-Normal-Secondary, #F1F3F6);
+      border: none;
+      border-radius: 32px;
+      justify-content: center;
+      align-items: center;
+      display: inline-flex;
+      cursor: pointer;
+      color: var(--Text-Main-Primary, #171717);
+      font-size: 16px;
+      font-family: 'TRIAL Rooftop', sans-serif;
+      font-weight: 500;
+      line-height: 20px;
+    }
+
+    .sheet-close-btn {
+      min-width: 36px;
+      min-height: 36px;
+      left: 342px;
+      top: 12px;
+      position: absolute;
+      border-radius: 32px;
+      justify-content: center;
+      align-items: center;
+      display: flex;
+      background: rgba(241, 243, 246, 0.72);
+      border: none;
+      cursor: pointer;
+      color: #171717;
+      padding: 0;
+    }
+
+    /* Финальный оверлей с лёгким затемнением фона */
+    #win-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 10, 19, 0.35);
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      padding-bottom: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+      z-index: 40;
+    }
+    #win-overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .end-sheet-wrapper {
+      width: 390px;
+      position: relative;
+      border-radius: 97px;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      display: inline-flex;
+    }
+  </style>
+</head>
+<body>
+
+<div id="phone-container">
+  <!-- Панель управления вверху слева: крестик + кнопка мьюта -->
+  <div class="top-controls">
+    <button class="icon-circle-btn" type="button" aria-label="Назад к старту" onclick="openStartSheet()">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </button>
+
+    <button id="mute-btn" class="icon-circle-btn" type="button" aria-label="Выключить звук" onclick="toggleMute()">
+      <svg id="icon-sound-on" width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <path d="M11 5L6 9H3V15H6L11 19V5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M15.54 8.46C16.4774 9.39764 17.004 10.6653 17.004 11.987C17.004 13.3087 16.4774 14.5764 15.54 15.514" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <path d="M19.07 4.93C20.9447 6.80528 21.9979 9.34836 21.9979 12C21.9979 14.6516 20.9447 17.1947 19.07 19.07" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <svg id="icon-sound-off" width="18" height="18" viewBox="0 0 24 24" fill="none" style="display:none;">
+        <path d="M11 5L6 9H3V15H6L11 19V5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M22 9L16 15M16 9L22 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+  <div class="hint" id="gameHint">Ведите пальцем и отпускайте для сброса</div>
+
+  <!-- Затемнение и стартовая шторка -->
+  <div id="start-backdrop"></div>
+  <div id="start-sheet-wrapper">
+    <div class="sheet-inner">
+      <div class="sheet-media-area">
+        <video src="promo_video.mp4" autoplay loop muted playsinline></video>
+      </div>
+      <div class="sheet-card">
+        <div class="sheet-text-block">
+          <div class="sheet-text-inner">
+            <div style="align-self: stretch; justify-content: center; align-items: flex-start; display: inline-flex;">
+              <h1 class="sheet-title">Коротаем время <br/>до готовности заказа</h1>
+            </div>
+            <div style="align-self: stretch; justify-content: center; align-items: flex-start; display: inline-flex;">
+              <p class="sheet-desc">Сбрасывайте шарики сверху и соединяйте их в крупные. Короткая игра на пару минут, пока всё готовится.</p>
+            </div>
+          </div>
+        </div>
+        <div class="sheet-buttons">
+          <button class="action-btn-primary" type="button" onclick="startGame()">Играть</button>
+          <button class="action-btn-secondary" type="button" onclick="startGame()">Пропустить</button>
+        </div>
+      </div>
+    </div>
+    <button class="sheet-close-btn" type="button" aria-label="Закрыть" onclick="startGame()">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Финальный экран -->
+  <div id="win-overlay">
+    <div class="end-sheet-wrapper">
+      <div class="sheet-inner">
+        <div class="sheet-card">
+          <div class="sheet-text-block">
+            <div class="sheet-text-inner">
+              <div style="align-self: stretch; justify-content: center; align-items: flex-start; display: inline-flex;">
+                <div class="sheet-title">Финал раунда!</div>
+              </div>
+              <div style="align-self: stretch; justify-content: center; align-items: flex-start; display: inline-flex;">
+                <div class="sheet-desc">Время пролетело незаметно. Проверьте статус заказа или начните новую партию.</div>
+              </div>
+            </div>
+          </div>
+          <div class="sheet-buttons">
+            <button class="action-btn-primary" type="button" onclick="restartGame()">Сыграть ещё</button>
+            <button class="action-btn-secondary" type="button" onclick="returnToStartFromWin()">Посмотреть заказ</button>
+          </div>
+        </div>
+      </div>
+      <button class="sheet-close-btn" type="button" aria-label="Закрыть" onclick="restartGame()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+const WIDTH = 390;
+const HEIGHT = 809;
+const FLOOR_Y = HEIGHT - 54;
+const DROP_Y = 124;
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const winOverlay = document.getElementById('win-overlay');
+const gameHint = document.getElementById('gameHint');
+const startSheet = document.getElementById('start-sheet-wrapper');
+const startBackdrop = document.getElementById('start-backdrop');
+const muteBtn = document.getElementById('mute-btn');
+const iconSoundOn = document.getElementById('icon-sound-on');
+const iconSoundOff = document.getElementById('icon-sound-off');
+
+const dpr = window.devicePixelRatio || 1;
+canvas.width = WIDTH * dpr;
+canvas.height = HEIGHT * dpr;
+canvas.style.width = WIDTH + 'px';
+canvas.style.height = HEIGHT + 'px';
+ctx.scale(dpr, dpr);
+
+ctx.imageSmoothingEnabled = true;
+ctx.imageSmoothingQuality = 'high';
+
+let gameStarted = false;
+let isVictory = false;
+let floorBreaking = false;
+let isMuted = false;
+
+function updateMuteUI() {
+  muteBtn.classList.toggle('muted', isMuted);
+  iconSoundOn.style.display = isMuted ? 'none' : 'block';
+  iconSoundOff.style.display = isMuted ? 'block' : 'none';
+}
+
+function toggleMute() {
+  isMuted = !isMuted;
+  updateMuteUI();
+  Object.values(CHARACTERS).forEach(c => {
+    if (c.assets && c.assets.sound) {
+      c.assets.sound.muted = isMuted;
+    }
+  });
+}
+
+function loadCharAssets(name) {
+  const body = new Image();
+  body.src = `${name}_body.png`;
+
+  const faceOpen = new Image();
+  faceOpen.src = `${name}_face_open.png`;
+
+  const faceClose = new Image();
+  faceClose.src = `${name}_face_close.png`;
+
+  const sound = new Audio(`${name}.mp3`);
+  sound.preload = 'auto';
+  sound.volume = 0.55;
+  sound.muted = isMuted;
+
+  return { body, faceOpen, faceClose, sound };
+}
+
+function playCharSound(charKey) {
+  if (isMuted) return;
+  const conf = CHARACTERS[charKey];
+  if (!conf || !conf.assets || !conf.assets.sound) return;
+  try {
+    conf.assets.sound.muted = isMuted;
+    conf.assets.sound.currentTime = 0;
+    const p = conf.assets.sound.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch (_) {}
+}
+
+const CHARACTERS = {
+  CANDY: {
+    radius: 25,
+    particleColor: '#38BDF8',
+    next: 'CHEESE',
+    assets: loadCharAssets('candy')
+  },
+  CHEESE: {
+    radius: 34,
+    particleColor: '#FBBF24',
+    next: 'BROKKOLI',
+    assets: loadCharAssets('cheese')
+  },
+  BROKKOLI: {
+    radius: 48,
+    particleColor: '#22C55E',
+    next: 'TANGERINE',
+    assets: loadCharAssets('brokkoli')
+  },
+  TANGERINE: {
+    radius: 64,
+    particleColor: '#FB923C',
+    next: 'BBQ',
+    assets: loadCharAssets('tangerine')
+  },
+  BBQ: {
+    radius: 80,
+    particleColor: '#991B1B',
+    next: 'PIZZA',
+    assets: loadCharAssets('bbq')
+  },
+  PIZZA: {
+    radius: 100,
+    particleColor: '#FF6400',
+    next: null,
+    assets: loadCharAssets('pizza')
+  }
+};
+
+const SPAWN_POOL = ['CANDY', 'CHEESE'];
+let currentDropType = 'CANDY';
+
+const { Engine, World, Bodies, Body, Events } = Matter;
+const engine = Engine.create({ gravity: { y: 1.25 } });
+
+const wallOptions = { isStatic: true, restitution: 0.2, friction: 0.12 };
+let ground = Bodies.rectangle(WIDTH / 2, FLOOR_Y + 15, WIDTH, 30, wallOptions);
+const leftWall = Bodies.rectangle(-15, HEIGHT / 2, 30, HEIGHT * 2, wallOptions);
+const rightWall = Bodies.rectangle(WIDTH + 15, HEIGHT / 2, 30, HEIGHT * 2, wallOptions);
+World.add(engine.world, [ground, leftWall, rightWall]);
+
+let balls = [];
+let particles = [];
+let currentDropX = WIDTH / 2;
+let canDrop = true;
+
+function startGame() {
+  gameStarted = true;
+  startSheet.classList.add('hidden');
+  startBackdrop.classList.add('hidden');
+  gameHint.style.opacity = isVictory ? '0' : '1';
+}
+
+function openStartSheet() {
+  gameStarted = false;
+  startSheet.classList.remove('hidden');
+  startBackdrop.classList.remove('hidden');
+  gameHint.style.opacity = '0';
+}
+
+function returnToStartFromWin() {
+  restartGame();
+  openStartSheet();
+}
+
+function pickNextDropType() {
+  const idx = Math.floor(Math.random() * SPAWN_POOL.length);
+  return SPAWN_POOL[idx];
+}
+
+function createBall(x, y, charKey, isMergeSpawn = false) {
+  const conf = CHARACTERS[charKey];
+  const body = Bodies.circle(x, y, conf.radius, {
+    restitution: 0.2,
+    friction: 0.08,
+    density: 0.002
+  });
+
+  body.charKey = charKey;
+  body.scaleFactor = isMergeSpawn ? 0.25 : 1.0;
+  body.targetScale = 1.0;
+  body.blinkTimer = Math.floor(Math.random() * 120) + 80;
+  body.isBlinking = false;
+
+  World.add(engine.world, body);
+  balls.push(body);
+  return body;
+}
+
+function triggerPizzaVictory() {
+  if (isVictory) return;
+  isVictory = true;
+  canDrop = false;
+  gameHint.style.opacity = '0';
+
+  for (let i = 0; i < 45; i++) {
+    particles.push({
+      x: WIDTH / 2,
+      y: HEIGHT / 2,
+      vx: (Math.random() - 0.5) * 16,
+      vy: (Math.random() - 0.8) * 18,
+      life: 1.5,
+      color: ['#FF6400', '#FBBF24', '#22C55E', '#38BDF8', '#EC4899'][Math.floor(Math.random() * 5)]
+    });
+  }
+
+  setTimeout(() => {
+    floorBreaking = true;
+  }, 350);
+
+  setTimeout(() => {
+    winOverlay.classList.add('show');
+  }, 1900);
+}
+
+Events.on(engine, 'collisionStart', (evt) => {
+  if (isVictory && floorBreaking) return;
+
+  evt.pairs.forEach(({ bodyA, bodyB }) => {
+    if (bodyA.charKey && bodyB.charKey && bodyA.charKey === bodyB.charKey) {
+      const currentConf = CHARACTERS[bodyA.charKey];
+      if (currentConf.next && !bodyA.isMerged && !bodyB.isMerged) {
+        bodyA.isMerged = true;
+        bodyB.isMerged = true;
+
+        const nextKey = currentConf.next;
+        const mergeX = (bodyA.position.x + bodyB.position.x) / 2;
+        const mergeY = (bodyA.position.y + bodyB.position.y) / 2;
+
+        // Звук нового персонажа — сразу при срабатывании столкновения без задержки
+        playCharSound(nextKey);
+
+        for (let i = 0; i < 18; i++) {
+          particles.push({
+            x: mergeX,
+            y: mergeY,
+            vx: (Math.random() - 0.5) * 8,
+            vy: (Math.random() - 0.5) * 8 - 2,
+            life: 1.0,
+            color: currentConf.particleColor
+          });
+        }
+
+        World.remove(engine.world, [bodyA, bodyB]);
+        balls = balls.filter(b => b !== bodyA && b !== bodyB);
+        createBall(mergeX, mergeY, nextKey, true);
+
+        if (nextKey === 'PIZZA') {
+          triggerPizzaVictory();
+        }
+      }
+    }
+  });
+});
+
+function handleMove(clientX) {
+  if (!gameStarted || isVictory) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = WIDTH / rect.width;
+  const rawX = (clientX - rect.left) * scaleX;
+  const r = CHARACTERS[currentDropType].radius;
+  currentDropX = Math.max(r + 14, Math.min(WIDTH - r - 14, rawX));
+}
+
+function handleRelease() {
+  if (!gameStarted || !canDrop || isVictory) return;
+  canDrop = false;
+
+  const droppedKey = currentDropType;
+  // Звук падающей конфеты или сыра — сразу при отпускании
+  playCharSound(droppedKey);
+  createBall(currentDropX, DROP_Y, droppedKey);
+
+  setTimeout(() => {
+    if (gameStarted && !isVictory) {
+      currentDropType = pickNextDropType();
+      canDrop = true;
+    }
+  }, 480);
+}
+
+canvas.addEventListener('pointerdown', (e) => handleMove(e.clientX));
+canvas.addEventListener('pointermove', (e) => handleMove(e.clientX));
+canvas.addEventListener('pointerup', handleRelease);
+
+function restartGame() {
+  winOverlay.classList.remove('show');
+
+  balls.forEach(b => World.remove(engine.world, b));
+  balls = [];
+  particles = [];
+
+  World.remove(engine.world, ground);
+  ground = Bodies.rectangle(WIDTH / 2, FLOOR_Y + 15, WIDTH, 30, wallOptions);
+  World.add(engine.world, ground);
+
+  floorBreaking = false;
+  isVictory = false;
+  currentDropType = 'CANDY';
+  currentDropX = WIDTH / 2;
+  canDrop = true;
+  gameHint.style.opacity = gameStarted ? '1' : '0';
+}
+
+function drawSpriteIfReady(img, x, y, w, h) {
+  if (img && img.complete && img.naturalWidth > 0) {
+    ctx.drawImage(img, x, y, w, h);
+  }
+}
+
+function loop() {
+  if (gameStarted) {
+    Engine.update(engine, 1000 / 60);
+  }
+
+  ctx.clearRect(0, 0, WIDTH, HEIGHT);
+
+  if (floorBreaking) {
+    Body.setPosition(ground, {
+      x: ground.position.x,
+      y: ground.position.y + 16
+    });
+  }
+
+  if (!floorBreaking) {
+    ctx.strokeStyle = '#E5E7EB';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(16, FLOOR_Y);
+    ctx.lineTo(WIDTH - 16, FLOOR_Y);
+    ctx.stroke();
+  }
+
+  if (gameStarted && canDrop && !isVictory) {
+    ctx.strokeStyle = '#FED7AA';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 7]);
+    ctx.beginPath();
+    ctx.moveTo(currentDropX, DROP_Y + 10);
+    ctx.lineTo(currentDropX, FLOOR_Y - 4);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const activeConf = CHARACTERS[currentDropType];
+    const r = activeConf.radius;
+    const assets = activeConf.assets;
+    drawSpriteIfReady(assets.body, currentDropX - r, DROP_Y - r, r * 2, r * 2);
+    drawSpriteIfReady(assets.faceOpen, currentDropX - r, DROP_Y - r, r * 2, r * 2);
+  }
+
+  for (let i = balls.length - 1; i >= 0; i--) {
+    const ball = balls[i];
+    const conf = CHARACTERS[ball.charKey];
+    const assets = conf.assets;
+
+    if (ball.position.y > HEIGHT + 250) {
+      World.remove(engine.world, ball);
+      balls.splice(i, 1);
+      continue;
+    }
+
+    if (ball.scaleFactor < ball.targetScale) {
+      ball.scaleFactor = Math.min(ball.targetScale, ball.scaleFactor + 0.12);
+    }
+
+    ctx.save();
+    ctx.translate(ball.position.x, ball.position.y);
+    ctx.rotate(ball.angle);
+    ctx.scale(ball.scaleFactor, ball.scaleFactor);
+
+    drawSpriteIfReady(assets.body, -conf.radius, -conf.radius, conf.radius * 2, conf.radius * 2);
+
+    if (gameStarted) {
+      ball.blinkTimer--;
+      if (ball.blinkTimer <= 0) {
+        if (!ball.isBlinking) {
+          ball.isBlinking = true;
+          ball.blinkTimer = 10;
+        } else {
+          ball.isBlinking = false;
+          ball.blinkTimer = Math.floor(Math.random() * 180) + 120;
+        }
+      }
+    }
+
+    const face = ball.isBlinking ? assets.faceClose : assets.faceOpen;
+    drawSpriteIfReady(face, -conf.radius, -conf.radius, conf.radius * 2, conf.radius * 2);
+
+    ctx.restore();
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= 0.025;
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+      continue;
+    }
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1.0;
+  }
+
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
